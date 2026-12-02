@@ -3,7 +3,8 @@
 from pathlib import Path
 
 from sqlalchemy import (
-    CheckConstraint, ForeignKey, URL, create_engine, event, inspect,
+    CheckConstraint, Float, ForeignKey, Index, URL,
+    create_engine, event, inspect,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -30,6 +31,7 @@ class MatrixCell(Base):
         CheckConstraint(
             "row_index >= 0 AND col_index >= 0", name="ck_cell_indices"
         ),
+        Index("ix_matrix_cell_matrix_id_value", "matrix_id", "value"),
     )
 
     matrix_id: Mapped[int] = mapped_column(
@@ -37,7 +39,7 @@ class MatrixCell(Base):
     )
     row_index: Mapped[int] = mapped_column(primary_key=True)
     col_index: Mapped[int] = mapped_column(primary_key=True)
-    value: Mapped[float]
+    value: Mapped[float] = mapped_column(Float)
 
 
 class AnalysisResult(Base):
@@ -91,8 +93,10 @@ def make_engine(database_path=DB_PATH):
 
 
 if __name__ == "__main__":
+    from src.database_migrations import upgrade_database
+
     engine = make_engine()
-    Base.metadata.create_all(engine)
+    upgrade_database(engine)
     print("Database:", DB_PATH.name)
     print("Tables:", ", ".join(inspect(engine).get_table_names()))
     with engine.connect() as connection:

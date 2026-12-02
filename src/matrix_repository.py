@@ -4,8 +4,9 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from src.database import (
-    AnalysisResult, Base, Matrix, MatrixCell, MatrixImage, make_engine,
+    AnalysisResult, Matrix, MatrixCell, MatrixImage, make_engine,
 )
+from src.database_migrations import upgrade_database
 from src.input_module import create_matrix_payload
 from src.matrix_zero_analyzer import analyze_payload
 from src.report import format_report
@@ -117,7 +118,7 @@ def delete_matrix(engine, matrix_id):
 
 if __name__ == "__main__":
     engine = make_engine()
-    Base.metadata.create_all(engine)
+    upgrade_database(engine)
     values = [
         [0, 0, 0, 0],
         [1, 0, 0, 0],

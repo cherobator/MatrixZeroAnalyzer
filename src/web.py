@@ -4,7 +4,9 @@ from flask import Flask, request, url_for
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from src.database import Base, DB_PATH, Matrix, make_engine
+from src.database import DB_PATH, Matrix, make_engine
+from src.database_migrations import upgrade_database
+from src.matrix_analytics import analyze_storage
 from src.matrix_images import IMAGE_DIR
 from src.matrix_interface import create_interface
 from src.matrix_repository import (
@@ -45,7 +47,7 @@ def create_app(database_path=DB_PATH, image_dir=IMAGE_DIR):
     app = Flask(__name__)
     app.json.ensure_ascii = False
     engine = make_engine(database_path)
-    Base.metadata.create_all(engine)
+    upgrade_database(engine)
 
     @app.get("/api/matrices")
     def list_matrices():
@@ -99,6 +101,10 @@ def create_app(database_path=DB_PATH, image_dir=IMAGE_DIR):
             return {"error": "Матрица не найдена."}, 404
         remove_files(files)
         return "", 204
+
+    @app.get("/api/analytics")
+    def analytics():
+        return analyze_storage(engine)
 
     app.register_blueprint(create_interface(engine, image_dir))
     return app

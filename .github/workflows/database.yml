@@ -1,0 +1,41 @@
+name: Хранилище и REST API
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  database:
+    name: SQLite, Alembic и REST API
+    runs-on: ubuntu-latest
+    steps:
+      - name: Получить исходный код
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Настроить Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Установить зависимости
+        run: python -m pip install -r requirements.txt
+      - name: Проверить стиль кода ЛР 5
+        run: >-
+          python -m flake8 src/database.py src/database_migrations.py
+          src/matrix_repository.py src/matrix_images.py src/matrix_interface.py
+          src/matrix_analytics.py src/web.py migrations
+          tests/test_database.py tests/test_database_level3.py
+      - name: Применить миграции к пустой базе
+        run: |
+          python -m alembic -x db_path="$RUNNER_TEMP/lr5-ci.sqlite3" upgrade head
+          python -m alembic -x db_path="$RUNNER_TEMP/lr5-ci.sqlite3" current
+          python -m alembic -x db_path="$RUNNER_TEMP/lr5-ci.sqlite3" check
+      - name: Запустить тесты хранилища и API
+        run: python -m pytest -q tests/test_database.py tests/test_database_level3.py

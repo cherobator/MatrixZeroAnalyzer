@@ -17,3 +17,7 @@ __pycache__/
 .coverage.*
 coverage.xml
 htmlcov/
+
+/matrix_lab5.sqlite3
+
+/matrix_images/

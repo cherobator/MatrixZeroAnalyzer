@@ -131,13 +131,15 @@ def test_demo_forecast_matches_the_control_sample():
 
 def test_analytics_endpoint_returns_json(tmp_path):
     app = create_app(tmp_path / "api.sqlite3", tmp_path / "images")
-    with app.test_client() as client:
-        response = client.post(
-            "/api/matrices", json={"title": "Проверка", "values": [[0]]},
-        )
-        assert response.status_code == 201
-        stats = client.get("/api/analytics")
-        assert stats.status_code == 200
-        assert stats.get_json()["matrix_count"] == 1
-        assert stats.get_json()["mean_zero_percent"] == 100.0
-        assert stats.get_json()["forecast_percent"] is None
+    try:
+        with app.test_client() as client:
+            payload = {"title": "Проверка", "values": [[0]]}
+            response = client.post("/api/matrices", json=payload)
+            assert response.status_code == 201
+            stats = client.get("/api/analytics")
+            assert stats.status_code == 200
+            assert stats.get_json()["matrix_count"] == 1
+            assert stats.get_json()["mean_zero_percent"] == 100.0
+            assert stats.get_json()["forecast_percent"] is None
+    finally:
+        app.extensions["matrix_database_engine"].dispose()

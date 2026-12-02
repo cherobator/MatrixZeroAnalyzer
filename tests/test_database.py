@@ -43,8 +43,11 @@ def image_dir(tmp_path):
 def client(database_path, image_dir):
     app = create_app(database_path, image_dir)
     app.testing = True
-    with app.test_client() as client:
-        yield client
+    try:
+        with app.test_client() as client:
+            yield client
+    finally:
+        app.extensions["matrix_database_engine"].dispose()
 
 
 def row_count(engine, table):

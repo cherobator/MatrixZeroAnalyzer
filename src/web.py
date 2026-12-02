@@ -47,6 +47,7 @@ def create_app(database_path=DB_PATH, image_dir=IMAGE_DIR):
     app = Flask(__name__)
     app.json.ensure_ascii = False
     engine = make_engine(database_path)
+    app.extensions["matrix_database_engine"] = engine
     upgrade_database(engine)
 
     @app.get("/api/matrices")

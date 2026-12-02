@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MatrixZeroAnalyzer</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='matrix_workspace.css') }}">
+  <script defer src="{{ url_for('static', filename='matrix_workspace.js') }}"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap">
+      <h1>MatrixZeroAnalyzer</h1>
+      <p>Подсчёт нулей относительно диагоналей квадратной матрицы</p>
+    </div>
+  </header>
+  <main class="wrap workspace">
+    <p id="status" role="status" hidden></p>
+    <div class="overview">
+      <section class="panel">
+        <h2>Сохранённые матрицы</h2>
+        <div class="filters">
+          <label>Поиск по названию <input id="search" type="search" placeholder="Например, тестовая"></label>
+          <label>Размер
+            <select id="size"><option value="">Любой</option></select>
+          </label>
+          <label>Сортировка
+            <select id="sort">
+              <option value="recent">Сначала новые</option>
+              <option value="title">По названию</option>
+              <option value="size">По размеру</option>
+            </select>
+          </label>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>Название</th><th>Размер</th></tr></thead>
+            <tbody id="matrix-list"></tbody>
+          </table>
+        </div>
+        <p id="empty" class="muted" hidden>Матриц с такими параметрами нет.</p>
+      </section>
+      <section class="panel">
+        <h2 id="editor-title">Новая матрица</h2>
+        <form id="matrix-form">
+          <label>Название <input id="title" maxlength="160" required></label>
+          <label>Элементы
+            <textarea id="values" rows="4" placeholder="0 7&#10;0 0" required aria-describedby="input-hint"></textarea>
+          </label>
+          <p id="input-hint" class="muted hint">Каждая строка матрицы с новой строки. Между числами ставь пробел, для дробей используй точку.</p>
+          <div class="actions">
+            <button type="submit" id="save">Сохранить</button>
+            <button type="button" class="secondary" id="cancel" hidden>Отменить правку</button>
+          </div>
+        </form>
+      </section>
+    </div>
+    <section class="panel detail" id="detail" hidden>
+      <div class="section-head">
+        <h2 id="detail-title"></h2>
+        <div class="actions">
+          <button type="button" class="secondary" id="edit">Редактировать</button>
+          <button type="button" class="danger" id="remove">Удалить</button>
+        </div>
+      </div>
+      <dl class="metrics">
+        <div><dt>Выше главной</dt><dd id="zeros_above_main"></dd></div>
+        <div><dt>Ниже главной</dt><dd id="zeros_below_main"></dd></div>
+        <div><dt>Выше побочной</dt><dd id="zeros_above_secondary"></dd></div>
+        <div><dt>Ниже побочной</dt><dd id="zeros_below_secondary"></dd></div>
+      </dl>
+      <div class="detail-body">
+        <div>
+          <h3>Значения матрицы</h3>
+          <div class="table-wrap"><table id="value-grid" aria-label="Значения матрицы"></table></div>
+        </div>
+        <div>
+          <h3>Изображения</h3>
+          <div class="gallery" id="gallery"></div>
+          <p id="no-images" class="muted" hidden>Изображений пока нет.</p>
+          <button type="button" class="secondary" id="preview">Построить схему нулей</button>
+          <form id="image-form" enctype="multipart/form-data">
+            <label>Файл PNG или JPEG
+              <input type="file" name="image" accept="image/png,image/jpeg" required>
+            </label>
+            <button type="submit">Загрузить</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

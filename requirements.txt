@@ -3,3 +3,6 @@ flake8
 pytest-cov
 
 SQLAlchemy>=2.0,<2.1
+
+Flask>=3.1,<4
+Pillow>=12,<14

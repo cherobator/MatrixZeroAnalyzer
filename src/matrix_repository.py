@@ -1,9 +1,11 @@
 """Запись и чтение матриц и результатов анализа."""
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from src.database import AnalysisResult, Base, Matrix, MatrixCell, make_engine
+from src.database import (
+    AnalysisResult, Base, Matrix, MatrixCell, MatrixImage, make_engine,
+)
 from src.input_module import create_matrix_payload
 from src.matrix_zero_analyzer import analyze_payload
 from src.report import format_report
@@ -21,17 +23,7 @@ def save_matrix(engine, title, values):
         session.flush()
         matrix_id = matrix.id
 
-        cells = [
-            MatrixCell(
-                matrix_id=matrix_id,
-                row_index=row_index,
-                col_index=col_index,
-                value=value,
-            )
-            for row_index, row in enumerate(payload["matrix_data"])
-            for col_index, value in enumerate(row)
-        ]
-        session.add_all(cells)
+        session.add_all(matrix_cells(matrix_id, payload["matrix_data"]))
         session.add(AnalysisResult(matrix_id=matrix_id, **result))
 
     return matrix_id
@@ -64,6 +56,63 @@ def load_matrix(engine, matrix_id):
                 result.zeros_below_secondary,
             ),
         }
+
+
+def matrix_cells(matrix_id, values):
+    """Преобразовать значения матрицы в строки таблицы ячеек."""
+    return [
+        MatrixCell(
+            matrix_id=matrix_id,
+            row_index=row_index,
+            col_index=col_index,
+            value=value,
+        )
+        for row_index, row in enumerate(values)
+        for col_index, value in enumerate(row)
+    ]
+
+
+def update_matrix(engine, matrix_id, title, values):
+    """Обновить матрицу и результат анализа в одной транзакции."""
+    payload = create_matrix_payload(values)
+    result = analyze_payload(payload)
+    result.pop("dim")
+
+    with Session(engine) as session, session.begin():
+        matrix = session.get(Matrix, matrix_id)
+        if matrix is None:
+            return None
+
+        matrix.title = title
+        matrix.size = payload["matrix_size"]
+        query = delete(MatrixCell).where(MatrixCell.matrix_id == matrix_id)
+        session.execute(query)
+        session.add_all(matrix_cells(matrix_id, payload["matrix_data"]))
+        session.merge(AnalysisResult(matrix_id=matrix_id, **result))
+
+        previews = select(MatrixImage).where(
+            MatrixImage.matrix_id == matrix_id,
+            MatrixImage.file_path.endswith(".svg"),
+        )
+        obsolete = session.scalars(previews).all()
+        for image in obsolete:
+            session.delete(image)
+        return [image.file_path for image in obsolete]
+
+
+def delete_matrix(engine, matrix_id):
+    """Удалить матрицу с зависимыми строками и вернуть имена файлов."""
+    with Session(engine) as session, session.begin():
+        matrix = session.get(Matrix, matrix_id)
+        if matrix is None:
+            return None
+
+        query = select(MatrixImage.file_path).where(
+            MatrixImage.matrix_id == matrix_id
+        )
+        files = session.scalars(query).all()
+        session.delete(matrix)
+        return files
 
 
 if __name__ == "__main__":

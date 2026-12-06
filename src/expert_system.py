@@ -1,5 +1,8 @@
 """Продукционная экспертная система выбора способа обработки матрицы."""
 
+import argparse
+from pathlib import Path
+
 from src.input_module import create_matrix_payload
 
 
@@ -52,15 +55,19 @@ def matrix_facts(values):
 
 def matches(actual, operation, expected):
     """Операции правил задаются данными; исполнение произвольного кода не требуется."""
-    operations = {
-        "eq": lambda: actual == expected,
-        "ne": lambda: actual != expected,
-        "lt": lambda: actual < expected,
-        "le": lambda: actual <= expected,
-        "gt": lambda: actual > expected,
-        "ge": lambda: actual >= expected,
-    }
-    return operations[operation]()
+    if operation == "eq":
+        return actual == expected
+    if operation == "ne":
+        return actual != expected
+    if operation == "lt":
+        return actual < expected
+    if operation == "le":
+        return actual <= expected
+    if operation == "gt":
+        return actual > expected
+    if operation == "ge":
+        return actual >= expected
+    raise ValueError(f"Неизвестная операция: {operation}")
 
 
 def run_expert_system(values, rules=None):
@@ -114,10 +121,38 @@ def print_result(result, explain=False):
             print("*", step)
 
 
+def analyze_saved_matrix(matrix_id, database_path=None, rules=None):
+    """Передать реальные ячейки записи ЛР 5 в механизм вывода."""
+    from src.database import DB_PATH, make_engine
+    from src.matrix_repository import load_matrix
+
+    path = Path(database_path) if database_path is not None else DB_PATH
+    if not path.is_file():
+        raise ValueError(f"База данных не найдена: {path}")
+    engine = make_engine(path)
+    try:
+        saved = load_matrix(engine, matrix_id)
+        if saved is None:
+            raise ValueError(f"Матрица id={matrix_id} не найдена.")
+        return saved, run_expert_system(saved["values"], rules)
+    finally:
+        engine.dispose()
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--matrix-id", type=int, help="Идентификатор записи из SQLite ЛР 5")
+    parser.add_argument("--database", type=Path, help="Путь к существующей базе SQLite")
+    args = parser.parse_args()
     print("Экспертная система MatrixZeroAnalyzer")
     try:
-        print_result(run_expert_system(read_matrix()))
+        if args.matrix_id is not None:
+            saved, result = analyze_saved_matrix(args.matrix_id, args.database)
+            print(f"SQLite: id={saved['id']}, {saved['title']}")
+            print("Исходные факты:", matrix_facts(saved["values"]))
+        else:
+            result = run_expert_system(read_matrix())
+        print_result(result, explain=True)
     except (ValueError, EOFError) as exc:
         print(f"Ошибка: {exc}")
         return 1

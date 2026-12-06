@@ -1,0 +1,56 @@
+[
+  {
+    "id": "R1", "name": "Малая матрица",
+    "conditions": [{"fact": "size", "op": "le", "value": 10}],
+    "set": {"size_class": "small"}, "recommendation": ""
+  },
+  {
+    "id": "R2", "name": "Крупная матрица",
+    "conditions": [{"fact": "size", "op": "gt", "value": 10}],
+    "set": {"size_class": "large"}, "recommendation": ""
+  },
+  {
+    "id": "R3", "name": "Нулевая матрица",
+    "conditions": [{"fact": "zero_ratio", "op": "eq", "value": 1}],
+    "set": {"method": "zero_formula"},
+    "recommendation": "Все четыре счётчика равны n*(n-1)/2: применить формулу."
+  },
+  {
+    "id": "R4", "name": "Разреженная матрица",
+    "conditions": [
+      {"fact": "zero_ratio", "op": "ge", "value": 0.6},
+      {"fact": "zero_ratio", "op": "lt", "value": 1}
+    ],
+    "set": {"method": "sparse"},
+    "recommendation": "Рассмотреть хранение ненулевых элементов по координатам."
+  },
+  {
+    "id": "R5", "name": "Небольшая плотная матрица",
+    "conditions": [
+      {"fact": "size_class", "op": "eq", "value": "small"},
+      {"fact": "zero_ratio", "op": "lt", "value": 0.6}
+    ],
+    "set": {"method": "nested_loops"},
+    "recommendation": "Использовать обычный двойной цикл MatrixZeroAnalyzer."
+  },
+  {
+    "id": "R6", "name": "Крупная плотная матрица",
+    "conditions": [
+      {"fact": "size_class", "op": "eq", "value": "large"},
+      {"fact": "zero_ratio", "op": "lt", "value": 0.6}
+    ],
+    "set": {"method": "vectorized"},
+    "recommendation": "Рассмотреть векторизацию; пользу проверить измерением времени."
+  },
+  {
+    "id": "R7", "name": "Целочисленные значения",
+    "conditions": [{"fact": "integer_values", "op": "eq", "value": true}],
+    "set": {}, "recommendation": "Значения целые: использовать точное сравнение с нулём."
+  },
+  {
+    "id": "R8", "name": "Дробные значения",
+    "conditions": [{"fact": "integer_values", "op": "eq", "value": false}],
+    "set": {},
+    "recommendation": "Есть дробные значения: считать только точный ноль по ТЗ проекта."
+  }
+]

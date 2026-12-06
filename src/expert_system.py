@@ -4,42 +4,7 @@ import argparse
 from pathlib import Path
 
 from src.input_module import create_matrix_payload
-
-
-RULES = [
-    {"id": "R1", "name": "Малая матрица", "conditions": [
-        {"fact": "size", "op": "le", "value": 10}],
-     "set": {"size_class": "small"}, "recommendation": ""},
-    {"id": "R2", "name": "Крупная матрица", "conditions": [
-        {"fact": "size", "op": "gt", "value": 10}],
-     "set": {"size_class": "large"}, "recommendation": ""},
-    {"id": "R3", "name": "Нулевая матрица", "conditions": [
-        {"fact": "zero_ratio", "op": "eq", "value": 1}],
-     "set": {"method": "zero_formula"},
-     "recommendation": "Все четыре счётчика равны n*(n-1)/2: применить формулу."},
-    {"id": "R4", "name": "Разреженная матрица", "conditions": [
-        {"fact": "zero_ratio", "op": "ge", "value": 0.6},
-        {"fact": "zero_ratio", "op": "lt", "value": 1}],
-     "set": {"method": "sparse"},
-     "recommendation": "Рассмотреть хранение ненулевых элементов по координатам."},
-    {"id": "R5", "name": "Небольшая плотная матрица", "conditions": [
-        {"fact": "size_class", "op": "eq", "value": "small"},
-        {"fact": "zero_ratio", "op": "lt", "value": 0.6}],
-     "set": {"method": "nested_loops"},
-     "recommendation": "Использовать обычный двойной цикл MatrixZeroAnalyzer."},
-    {"id": "R6", "name": "Крупная плотная матрица", "conditions": [
-        {"fact": "size_class", "op": "eq", "value": "large"},
-        {"fact": "zero_ratio", "op": "lt", "value": 0.6}],
-     "set": {"method": "vectorized"},
-     "recommendation": "Рассмотреть векторизацию; пользу проверить измерением времени."},
-    {"id": "R7", "name": "Целочисленные значения", "conditions": [
-        {"fact": "integer_values", "op": "eq", "value": True}],
-     "set": {}, "recommendation": "Значения целые: использовать точное сравнение с нулём."},
-    {"id": "R8", "name": "Дробные значения", "conditions": [
-        {"fact": "integer_values", "op": "eq", "value": False}],
-     "set": {},
-     "recommendation": "Есть дробные значения: считать только точный ноль по ТЗ проекта."},
-]
+from src.expert_rules import RULES_PATH, add_rule, input_rule, load_rules, validate_rules
 
 
 def matrix_facts(values):
@@ -72,7 +37,8 @@ def matches(actual, operation, expected):
 
 def run_expert_system(values, rules=None):
     """Прямой вывод до неподвижной точки; каждое правило срабатывает один раз."""
-    rules = RULES if rules is None else rules
+    rules = load_rules() if rules is None else rules
+    validate_rules(rules)
     facts = matrix_facts(values)
     recommendations, applied_rules = [], []
     fired = set()
@@ -143,20 +109,58 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--matrix-id", type=int, help="Идентификатор записи из SQLite ЛР 5")
     parser.add_argument("--database", type=Path, help="Путь к существующей базе SQLite")
+    parser.add_argument("--rules", type=Path, default=RULES_PATH, help="Файл базы знаний")
+    parser.add_argument("--input", action="store_true", help="Ввод матрицы без меню")
     args = parser.parse_args()
     print("Экспертная система MatrixZeroAnalyzer")
     try:
         if args.matrix_id is not None:
-            saved, result = analyze_saved_matrix(args.matrix_id, args.database)
+            saved, result = analyze_saved_matrix(
+                args.matrix_id, args.database, load_rules(args.rules),
+            )
             print(f"SQLite: id={saved['id']}, {saved['title']}")
             print("Исходные факты:", matrix_facts(saved["values"]))
+            print_result(result, explain=True)
+        elif args.input:
+            print_result(run_expert_system(read_matrix(), load_rules(args.rules)), explain=True)
         else:
-            result = run_expert_system(read_matrix())
-        print_result(result, explain=True)
-    except (ValueError, EOFError) as exc:
+            run_menu(args.rules, args.database)
+    except (ValueError, OSError, EOFError) as exc:
         print(f"Ошибка: {exc}")
         return 1
     return 0
+
+
+def run_menu(rules_path, database_path=None):
+    """Интерактивная работа с матрицами и пополнение базы знаний."""
+    while True:
+        print("\n1 — Ввести матрицу; 2 — Прочитать из SQLite")
+        print("3 — Показать правила; 4 — Добавить правило; 0 — Выход")
+        choice = input("Выбор: ").strip()
+        if choice == "0":
+            return
+        try:
+            if choice == "1":
+                print_result(run_expert_system(read_matrix(), load_rules(rules_path)), True)
+            elif choice == "2":
+                matrix_id = int(input("ID матрицы: "))
+                saved, result = analyze_saved_matrix(
+                    matrix_id, database_path, load_rules(rules_path),
+                )
+                print(f"SQLite: id={saved['id']}, {saved['title']}")
+                print_result(result, True)
+            elif choice == "3":
+                for rule in load_rules(rules_path):
+                    print(rule["id"], rule["name"], rule["conditions"], "->", rule["set"])
+                    if rule["recommendation"]:
+                        print(" ", rule["recommendation"])
+            elif choice == "4":
+                add_rule(input_rule(), rules_path)
+                print("Правило сохранено. Оно доступно при следующем анализе.")
+            else:
+                print("Выберите пункт от 0 до 4.")
+        except (ValueError, OSError) as error:
+            print(f"Ошибка: {error}")
 
 
 if __name__ == "__main__":

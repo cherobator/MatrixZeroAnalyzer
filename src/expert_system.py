@@ -1,5 +1,8 @@
 """Экспертная оценка распределения нулей в квадратной матрице."""
 
+import operator
+
+from src.expert_rules import FACT_NAMES, load_rules
 from src.input_module import create_matrix_payload
 from src.matrix_zero_analyzer import analyze_payload
 
@@ -8,6 +11,7 @@ def collect_facts(matrix):
     """Проверяет матрицу и собирает факты для применения правил."""
     payload = create_matrix_payload(matrix)
     facts = analyze_payload(payload)
+    facts["total_count"] = facts["dim"] ** 2
     facts["zero_count"] = sum(
         value == 0
         for row in payload["matrix_data"]
@@ -17,86 +21,45 @@ def collect_facts(matrix):
 
 
 def run_expert_system(facts):
-    """Возвращает рекомендации и объяснения сработавших правил."""
-    zero_count = facts["zero_count"]
-    total = facts["dim"] ** 2
-
-    # R1 и R2: особые случаи не требуют сравнения областей.
-    if zero_count == 0:
-        return [
-            "Нулей нет. Выделение нулей на схеме не требуется."
-        ], [f"R1: число нулей {zero_count} == 0."]
-
-    if zero_count == total:
-        return [
-            "Матрица полностью нулевая. "
-            "Отметьте всю матрицу как особый случай."
-        ], [f"R2: число нулей {zero_count} == числу элементов {total}."]
-
+    """Применяет правила из JSON и объясняет выполненные условия."""
+    comparisons = {
+        "==": operator.eq,
+        "!=": operator.ne,
+        ">": operator.gt,
+        "<": operator.lt,
+        ">=": operator.ge,
+        "<=": operator.le,
+    }
     recommendations = []
     applied_rules = []
-    above_main = facts["zeros_above_main"]
-    below_main = facts["zeros_below_main"]
-    above_sec = facts["zeros_above_secondary"]
-    below_sec = facts["zeros_below_secondary"]
 
-    # R3–R5: сравнение областей относительно главной диагонали.
-    if above_main > below_main:
-        applied_rules.append(
-            f"R3: 0 < {zero_count} < {total}; "
-            f"выше главной {above_main} > {below_main} ниже главной."
-        )
-        recommendations.append(
-            "Нули преобладают выше главной диагонали. "
-            "Выделите верхнюю область на схеме."
-        )
-    elif above_main < below_main:
-        applied_rules.append(
-            f"R4: 0 < {zero_count} < {total}; "
-            f"выше главной {above_main} < {below_main} ниже главной."
-        )
-        recommendations.append(
-            "Нули преобладают ниже главной диагонали. "
-            "Выделите нижнюю область на схеме."
-        )
-    else:
-        applied_rules.append(
-            f"R5: 0 < {zero_count} < {total}; "
-            f"выше главной {above_main} == {below_main} ниже главной."
-        )
-        recommendations.append(
-            "Количества нулей по обе стороны главной диагонали равны. "
-            "Сравните их расположение на схеме."
-        )
+    for rule in load_rules():
+        explanation = []
+        for condition in rule["conditions"]:
+            left_name = condition["fact"]
+            left = facts[left_name]
+            operation = condition["operator"]
 
-    # R6–R8: сравнение областей относительно побочной диагонали.
-    if above_sec > below_sec:
-        applied_rules.append(
-            f"R6: 0 < {zero_count} < {total}; "
-            f"выше побочной {above_sec} > {below_sec} ниже побочной."
-        )
-        recommendations.append(
-            "Нули преобладают выше побочной диагонали. "
-            "Выделите область i + j < n - 1."
-        )
-    elif above_sec < below_sec:
-        applied_rules.append(
-            f"R7: 0 < {zero_count} < {total}; "
-            f"выше побочной {above_sec} < {below_sec} ниже побочной."
-        )
-        recommendations.append(
-            "Нули преобладают ниже побочной диагонали. "
-            "Выделите область i + j > n - 1."
-        )
-    else:
-        applied_rules.append(
-            f"R8: 0 < {zero_count} < {total}; "
-            f"выше побочной {above_sec} == {below_sec} ниже побочной."
-        )
-        recommendations.append(
-            "Количества нулей по обе стороны побочной диагонали равны. "
-            "Сравните их расположение на схеме."
-        )
+            if "other_fact" in condition:
+                right_name = condition["other_fact"]
+                right = facts[right_name]
+                right_text = f"{FACT_NAMES[right_name]} ({right})"
+            else:
+                right = condition["value"]
+                right_text = str(right)
+
+            if not comparisons[operation](left, right):
+                break
+
+            explanation.append(
+                f"{FACT_NAMES[left_name]} ({left}) "
+                f"{operation} {right_text}"
+            )
+        else:
+            recommendations.append(rule["recommendation"])
+            applied_rules.append(
+                f"{rule['id']}: " + "; ".join(explanation) + "."
+            )
 
     return recommendations, applied_rules
 
@@ -125,8 +88,8 @@ def main():
     try:
         facts = collect_facts(input_matrix())
         recommendations, applied_rules = run_expert_system(facts)
-    except (ValueError, OverflowError) as error:
-        print(f"Ошибка ввода: {error}")
+    except (ValueError, OverflowError, OSError) as error:
+        print(f"Ошибка анализа: {error}")
         return 1
     except EOFError:
         print("Ошибка ввода: данные закончились раньше времени.")

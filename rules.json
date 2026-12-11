@@ -1,0 +1,161 @@
+[
+  {
+    "id": "R1",
+    "conditions": [
+      {
+        "fact": "zero_count",
+        "operator": "==",
+        "value": 0
+      }
+    ],
+    "recommendation": "Нулей нет. Выделение нулей на схеме не требуется."
+  },
+  {
+    "id": "R2",
+    "conditions": [
+      {
+        "fact": "zero_count",
+        "operator": "==",
+        "other_fact": "total_count"
+      }
+    ],
+    "recommendation": "Матрица полностью нулевая. Отметьте всю матрицу как особый случай."
+  },
+  {
+    "id": "R3",
+    "conditions": [
+      {
+        "fact": "zero_count",
+        "operator": ">",
+        "value": 0
+      },
+      {
+        "fact": "zero_count",
+        "operator": "<",
+        "other_fact": "total_count"
+      },
+      {
+        "fact": "zeros_above_main",
+        "operator": ">",
+        "other_fact": "zeros_below_main"
+      }
+    ],
+    "recommendation": "Нули преобладают выше главной диагонали. Выделите верхнюю область на схеме."
+  },
+  {
+    "id": "R4",
+    "conditions": [
+      {
+        "fact": "zero_count",
+        "operator": ">",
+        "value": 0
+      },
+      {
+        "fact": "zero_count",
+        "operator": "<",
+        "other_fact": "total_count"
+      },
+      {
+        "fact": "zeros_above_main",
+        "operator": "<",
+        "other_fact": "zeros_below_main"
+      }
+    ],
+    "recommendation": "Нули преобладают ниже главной диагонали. Выделите нижнюю область на схеме."
+  },
+  {
+    "id": "R5",
+    "conditions": [
+      {
+        "fact": "zero_count",
+        "operator": ">",
+        "value": 0
+      },
+      {
+        "fact": "zero_count",
+        "operator": "<",
+        "other_fact": "total_count"
+      },
+      {
+        "fact": "zeros_above_main",
+        "operator": "==",
+        "other_fact": "zeros_below_main"
+      }
+    ],
+    "recommendation": "Количества нулей по обе стороны главной диагонали равны. Сравните их расположение на схеме."
+  },
+  {
+    "id": "R6",
+    "conditions": [
+      {
+        "fact": "zero_count",
+        "operator": ">",
+        "value": 0
+      },
+      {
+        "fact": "zero_count",
+        "operator": "<",
+        "other_fact": "total_count"
+      },
+      {
+        "fact": "zeros_above_secondary",
+        "operator": ">",
+        "other_fact": "zeros_below_secondary"
+      }
+    ],
+    "recommendation": "Нули преобладают выше побочной диагонали. Выделите область i + j < n - 1."
+  },
+  {
+    "id": "R7",
+    "conditions": [
+      {
+        "fact": "zero_count",
+        "operator": ">",
+        "value": 0
+      },
+      {
+        "fact": "zero_count",
+        "operator": "<",
+        "other_fact": "total_count"
+      },
+      {
+        "fact": "zeros_above_secondary",
+        "operator": "<",
+        "other_fact": "zeros_below_secondary"
+      }
+    ],
+    "recommendation": "Нули преобладают ниже побочной диагонали. Выделите область i + j > n - 1."
+  },
+  {
+    "id": "R8",
+    "conditions": [
+      {
+        "fact": "zero_count",
+        "operator": ">",
+        "value": 0
+      },
+      {
+        "fact": "zero_count",
+        "operator": "<",
+        "other_fact": "total_count"
+      },
+      {
+        "fact": "zeros_above_secondary",
+        "operator": "==",
+        "other_fact": "zeros_below_secondary"
+      }
+    ],
+    "recommendation": "Количества нулей по обе стороны побочной диагонали равны. Сравните их расположение на схеме."
+  },
+  {
+    "id": "R9",
+    "conditions": [
+      {
+        "fact": "dim",
+        "operator": "==",
+        "value": 1
+      }
+    ],
+    "recommendation": "Матрица состоит из одного элемента на пересечении диагоналей. Для оценки нулей используйте общее число, а не счётчики областей."
+  }
+]

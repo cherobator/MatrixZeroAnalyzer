@@ -17,7 +17,7 @@ def collect_facts(matrix):
 
 
 def run_expert_system(facts):
-    """Применяет правила к фактам и возвращает рекомендации."""
+    """Возвращает рекомендации и объяснения сработавших правил."""
     zero_count = facts["zero_count"]
     total = facts["dim"] ** 2
 
@@ -25,15 +25,16 @@ def run_expert_system(facts):
     if zero_count == 0:
         return [
             "Нулей нет. Выделение нулей на схеме не требуется."
-        ]
+        ], [f"R1: число нулей {zero_count} == 0."]
 
     if zero_count == total:
         return [
             "Матрица полностью нулевая. "
             "Отметьте всю матрицу как особый случай."
-        ]
+        ], [f"R2: число нулей {zero_count} == числу элементов {total}."]
 
     recommendations = []
+    applied_rules = []
     above_main = facts["zeros_above_main"]
     below_main = facts["zeros_below_main"]
     above_sec = facts["zeros_above_secondary"]
@@ -41,16 +42,28 @@ def run_expert_system(facts):
 
     # R3–R5: сравнение областей относительно главной диагонали.
     if above_main > below_main:
+        applied_rules.append(
+            f"R3: 0 < {zero_count} < {total}; "
+            f"выше главной {above_main} > {below_main} ниже главной."
+        )
         recommendations.append(
             "Нули преобладают выше главной диагонали. "
             "Выделите верхнюю область на схеме."
         )
     elif above_main < below_main:
+        applied_rules.append(
+            f"R4: 0 < {zero_count} < {total}; "
+            f"выше главной {above_main} < {below_main} ниже главной."
+        )
         recommendations.append(
             "Нули преобладают ниже главной диагонали. "
             "Выделите нижнюю область на схеме."
         )
     else:
+        applied_rules.append(
+            f"R5: 0 < {zero_count} < {total}; "
+            f"выше главной {above_main} == {below_main} ниже главной."
+        )
         recommendations.append(
             "Количества нулей по обе стороны главной диагонали равны. "
             "Сравните их расположение на схеме."
@@ -58,22 +71,34 @@ def run_expert_system(facts):
 
     # R6–R8: сравнение областей относительно побочной диагонали.
     if above_sec > below_sec:
+        applied_rules.append(
+            f"R6: 0 < {zero_count} < {total}; "
+            f"выше побочной {above_sec} > {below_sec} ниже побочной."
+        )
         recommendations.append(
             "Нули преобладают выше побочной диагонали. "
             "Выделите область i + j < n - 1."
         )
     elif above_sec < below_sec:
+        applied_rules.append(
+            f"R7: 0 < {zero_count} < {total}; "
+            f"выше побочной {above_sec} < {below_sec} ниже побочной."
+        )
         recommendations.append(
             "Нули преобладают ниже побочной диагонали. "
             "Выделите область i + j > n - 1."
         )
     else:
+        applied_rules.append(
+            f"R8: 0 < {zero_count} < {total}; "
+            f"выше побочной {above_sec} == {below_sec} ниже побочной."
+        )
         recommendations.append(
             "Количества нулей по обе стороны побочной диагонали равны. "
             "Сравните их расположение на схеме."
         )
 
-    return recommendations
+    return recommendations, applied_rules
 
 
 def input_matrix():
@@ -99,7 +124,7 @@ def main():
     print("=== Оценка распределения нулей в матрице ===")
     try:
         facts = collect_facts(input_matrix())
-        recommendations = run_expert_system(facts)
+        recommendations, applied_rules = run_expert_system(facts)
     except (ValueError, OverflowError) as error:
         print(f"Ошибка ввода: {error}")
         return 1
@@ -121,6 +146,9 @@ def main():
     print("\nРекомендации:")
     for recommendation in recommendations:
         print(f"- {recommendation}")
+    print("\nПочему получен такой результат:")
+    for explanation in applied_rules:
+        print(f"- {explanation}")
     return 0
 
 

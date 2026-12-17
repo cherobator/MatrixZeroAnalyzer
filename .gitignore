@@ -21,3 +21,6 @@ htmlcov/
 /matrix_lab5.sqlite3
 
 /matrix_images/
+
+# Конфигурация CRM
+/config.json

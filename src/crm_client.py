@@ -3,6 +3,7 @@
 import argparse
 import base64
 import json
+import logging
 from io import BytesIO
 from pathlib import Path
 
@@ -29,25 +30,51 @@ def load_config(path=ROOT / "config.json"):
     return url.strip().rstrip("/")
 
 
+def setup_logging():
+    """Настраивает запись истории обмена с CRM."""
+    logging.basicConfig(
+        filename=ROOT / "crm_sync.log",
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(message)s",
+        encoding="utf-8"
+    )
+
+
 def call_crm(url, method, data):
-    """Отправляет запрос к CRM и проверяет результат."""
+    """Отправляет запрос к CRM и записывает результат в журнал."""
     try:
         response = requests.post(
             f"{url}/{method}.json",
             json=data,
             timeout=10
         )
+
+        logging.info(
+            "Метод: %s, HTTP-статус: %s",
+            method,
+            response.status_code
+        )
+
         response.raise_for_status()
         result = response.json()
 
-    except requests.RequestException:
-        raise ValueError("Ошибка соединения с CRM.") from None
+    except requests.RequestException as error:
+        logging.error(
+            "Ошибка запроса %s: %s",
+            method,
+            type(error).__name__
+        )
+        raise ValueError("Ошибка запроса к CRM.") from None
 
     if not isinstance(result, dict):
+        logging.error("Некорректный ответ метода %s", method)
         raise ValueError("Некорректный ответ CRM.")
 
     if "error" in result or "result" not in result:
+        logging.error("Ошибка выполнения метода %s", method)
         raise ValueError(result.get("error", "Ошибка CRM."))
+
+    logging.info("Метод %s успешно выполнен", method)
 
     return result["result"]
 
@@ -67,13 +94,13 @@ def prepare_image(path):
     return base64.b64encode(buffer.getvalue()).decode("ascii")
 
 
-def create_deal(url, title, origin_id):
+def create_deal(url, title, origin_id, comments="Результат анализа матрицы"):
     """Создаёт сделку для передачи результата анализа."""
     data = {
         "fields": {
             "TITLE": title,
             "ORIGIN_ID": origin_id,
-            "COMMENTS": "Результат анализа матрицы"
+            "COMMENTS": comments
         }
     }
 
@@ -112,6 +139,7 @@ def main():
 
     parser.add_argument("path", type=Path, help="Путь к изображению")
     args = parser.parse_args()
+    setup_logging()
 
     try:
         url = load_config()
